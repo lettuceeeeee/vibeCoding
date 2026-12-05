@@ -45,6 +45,14 @@ npm run preview
 npm test
 ```
 
+端到端测试需要先启动开发服务器，并使用本机已有的 Chromium 浏览器：
+
+```bash
+npm run test:e2e
+```
+
+如果脚本未自动找到浏览器，可通过 `DATALAB_BROWSER_PATH` 环境变量指定浏览器可执行文件。
+
 ## 数据与隐私
 
 DataLab 采用纯前端、本地优先架构，不需要后端或 MySQL。项目数据保存在当前浏览器域名对应的 IndexedDB 中，不会上传至服务器。不同设备或不同浏览器之间不会自动同步，清除浏览器网站数据可能导致项目丢失，因此请定期导出 `.datalab.json` 项目备份。

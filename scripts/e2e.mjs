@@ -1,7 +1,18 @@
 import { chromium } from 'playwright-core'
+import { existsSync } from 'node:fs'
+
+const browserCandidates = [
+  process.env.DATALAB_BROWSER_PATH,
+  'D:\\download\\SLBrowser\\SLBrowser.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+].filter(Boolean)
+const executablePath = browserCandidates.find((path) => existsSync(path))
+if (!executablePath) throw new Error('未找到Chromium浏览器，请通过 DATALAB_BROWSER_PATH 指定可执行文件路径')
 
 const browser = await chromium.launch({
-  executablePath: 'D:\\download\\SLBrowser\\SLBrowser.exe',
+  executablePath,
   headless: true,
 })
 
