@@ -1,9 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ColumnType, Project } from '../types'
 import { useStore } from '../store'
 import { exportCsv, type ParsedCsv } from '../lib/files'
 import { statistics, validate } from '../lib/analysis'
 import CsvImportDialog from './CsvImportDialog'
+import DataCleaningDialog from './DataCleaningDialog'
+import type { CleaningResult } from '../lib/cleaning'
 
 const types: Array<{ value: ColumnType; label: string }> = [{ value: 'number', label: '数值' }, { value: 'text', label: '文本' }, { value: 'date', label: '日期' }, { value: 'category', label: '分类' }]
 const fmt = (value: number | null) => value === null ? '—' : Number(value.toFixed(4)).toString()
@@ -13,14 +15,29 @@ export default function DataEditor({ project }: { project: Project }) {
   const [selectedColumnId, setSelectedColumnId] = useState(project.columns[0]?.id ?? '')
   const [issues, setIssues] = useState<ReturnType<typeof validate>>([]); const [notice, setNotice] = useState('')
   const [csvFile, setCsvFile] = useState<File | null>(null)
+  const [showCleaning, setShowCleaning] = useState(false)
   const selectedColumn = project.columns.find((column) => column.id === selectedColumnId) ?? project.columns[0]
   const stats = useMemo(() => selectedColumn?.type === 'number' ? statistics(project.rows, selectedColumn.id) : null, [project.rows, selectedColumn])
   const importFile = (parsed: ParsedCsv) => {
     store.replaceData(project.id, parsed.columns, parsed.rows); setSelectedColumnId(parsed.columns[0]?.id ?? ''); setIssues([]); setNotice(`已导入 ${parsed.rows.length} 行、${parsed.columns.length} 列`); setCsvFile(null)
   }
+  const applyCleaning = (result: CleaningResult) => {
+    store.updateProject(project.id, (current) => ({ ...current, rows: result.rows })); setIssues([]); setShowCleaning(false)
+    setNotice(`清洗完成：修整 ${result.trimmedCells} 个单元格，删除 ${result.removedEmptyRows} 个空行和 ${result.removedDuplicateRows} 个重复行。可使用撤销恢复。`)
+  }
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return
+      const actions = useStore.getState()
+      if (event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) actions.redo(project.id); else actions.undo(project.id) }
+      if (event.key.toLowerCase() === 'y') { event.preventDefault(); actions.redo(project.id) }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [project.id])
   return <main className="content-shell data-layout">
     <section className="main-panel">
-      <div className="toolbar"><button className="primary" onClick={() => store.addRow(project.id)}>＋ 添加行</button><button onClick={() => store.addColumn(project.id)}>＋ 添加列</button><button onClick={() => fileRef.current?.click()}>导入 CSV</button><button onClick={() => exportCsv(project)}>导出 CSV</button><button onClick={() => { const result = validate(project.columns, project.rows); setIssues(result); setNotice(result.length ? `发现 ${result.length} 个问题` : '校验通过，没有发现问题') }}>数据校验</button><input hidden ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => { setCsvFile(e.target.files?.[0] ?? null); e.target.value = '' }} /></div>
+      <div className="toolbar"><button className="primary" onClick={() => store.addRow(project.id)}>＋ 添加行</button><button onClick={() => store.addColumn(project.id)}>＋ 添加列</button><span className="toolbar-separator" /><button disabled={!(store.past[project.id]?.length)} onClick={() => store.undo(project.id)}>撤销</button><button disabled={!(store.future[project.id]?.length)} onClick={() => store.redo(project.id)}>重做</button><span className="toolbar-separator" /><button onClick={() => fileRef.current?.click()}>导入 CSV</button><button onClick={() => exportCsv(project)}>导出 CSV</button><button onClick={() => setShowCleaning(true)}>清理数据</button><button onClick={() => { const result = validate(project.columns, project.rows); setIssues(result); setNotice(result.length ? `发现 ${result.length} 个问题` : '校验通过，没有发现问题') }}>数据校验</button><input hidden ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => { setCsvFile(e.target.files?.[0] ?? null); e.target.value = '' }} /></div>
       {notice && <div className="inline-notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
       <div className="table-wrap"><table className="data-table"><thead><tr><th className="row-no">#</th>{project.columns.map((column) => <th key={column.id} className={selectedColumn?.id === column.id ? 'selected' : ''} onClick={() => setSelectedColumnId(column.id)}><span>{column.name || '未命名列'}</span><small>{types.find((type) => type.value === column.type)?.label}{column.unit ? ` · ${column.unit}` : ''}</small></th>)}<th /></tr></thead>
         <tbody>{project.rows.map((row, rowIndex) => <tr key={row.id}><td className="row-no">{rowIndex + 1}</td>{project.columns.map((column) => { const invalid = issues.some((issue) => issue.rowId === row.id && issue.columnId === column.id); return <td key={column.id} className={invalid ? 'invalid-cell' : ''}><input aria-label={`第${rowIndex + 1}行${column.name}`} value={row.values[column.id] ?? ''} onChange={(e) => store.updateCell(project.id, row.id, column.id, e.target.value || null)} /></td> })}<td><button className="icon danger" aria-label="删除行" onClick={() => store.deleteRow(project.id, row.id)}>×</button></td></tr>)}</tbody></table>
@@ -41,5 +58,6 @@ export default function DataEditor({ project }: { project: Project }) {
       {issues.length > 0 && <div className="issues"><h3>校验结果</h3>{issues.slice(0, 20).map((issue) => <div className={`issue ${issue.level}`} key={issue.id}><b>{issue.code}</b><span>{issue.message}</span></div>)}{issues.length > 20 && <p className="muted">另有 {issues.length - 20} 个问题</p>}</div>}
     </aside>
     {csvFile && <CsvImportDialog file={csvFile} mode="replace" onCancel={() => setCsvFile(null)} onConfirm={importFile} />}
+    {showCleaning && <DataCleaningDialog project={project} onCancel={() => setShowCleaning(false)} onConfirm={applyCleaning} />}
   </main>
 }

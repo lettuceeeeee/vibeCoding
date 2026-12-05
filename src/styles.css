@@ -10,6 +10,7 @@ button.large { padding: 13px 22px; font-weight: 700; }
 button.ghost { background: transparent; }
 button.danger { color: #b42318; }
 button.full { width: 100%; }
+button:disabled { cursor: not-allowed; color: #9aa3ad; background: #f2f3f4; border-color: #d8dce0; }
 input, select { width: 100%; border: 1px solid #c9ced4; border-radius: 1px; padding: 8px 9px; color: #172033; background: #fff; }
 input:focus, select:focus { outline: 2px solid #93c5fd; border-color: #2563eb; }
 label { display: grid; gap: 6px; font-size: 13px; color: #526074; }
@@ -55,6 +56,7 @@ h1, h2, h3, p { margin-top: 0; }
 .data-layout { grid-template-columns: minmax(0, 1fr) 310px; }
 .main-panel { min-width: 0; padding: 18px 20px; display: flex; flex-direction: column; }
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.toolbar-separator { width: 1px; background: #ccd2d8; margin: 3px 2px; }
 .table-wrap { background: #fff; border: 1px solid #cfd4da; border-radius: 0; overflow: auto; flex: 1; }
 .data-table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 720px; font-size: 13px; }
 .data-table th, .data-table td { border-right: 1px solid #e7eaf0; border-bottom: 1px solid #e7eaf0; padding: 0; }
@@ -107,5 +109,10 @@ label.check input { width: auto; }
 .column-mapping { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid #d7dce1; border-left: 1px solid #d7dce1; }.column-map-row { display: grid; grid-template-columns: minmax(0, 1fr) 105px; }.column-map-row input, .column-map-row select { border-width: 0 1px 1px 0; }
 .preview-table-wrap { border: 1px solid #d1d6db; overflow: auto; max-height: 290px; }.preview-table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 12px; }.preview-table th { position: sticky; top: 0; background: #edf0f2; text-align: left; }.preview-table th, .preview-table td { padding: 8px 10px; border-right: 1px solid #d8dde2; border-bottom: 1px solid #e2e5e8; white-space: nowrap; }.empty-value { color: #9aa3ad; font-style: italic; }
 .dialog-actions { padding: 14px 24px; border-top: 1px solid #d6dbe0; background: #f4f5f5; display: flex; justify-content: space-between; align-items: center; gap: 20px; }.dialog-actions p { margin: 0; color: #6c7888; font-size: 12px; }.dialog-actions > div { display: flex; gap: 8px; }
+.cleaning-dialog { width: min(620px, 100%); background: #fff; border: 1px solid #87919b; }
+.cleaning-options { display: grid; padding: 8px 24px 18px; }
+.cleaning-option { grid-template-columns: auto 1fr; display: grid; align-items: start; gap: 12px; padding: 15px 0; border-bottom: 1px solid #e0e4e7; color: #263746; }
+.cleaning-option input { width: auto; margin-top: 3px; }.cleaning-option span { display: grid; gap: 4px; }.cleaning-option small { color: #718092; line-height: 1.5; }.cleaning-option.unavailable { opacity: .55; }
+.cleaning-note { margin: 0 24px 20px; border-left: 4px solid #7a8792; background: #f2f4f5; padding: 11px 13px; color: #4f5e6c; font-size: 12px; }.cleaning-note p { margin: 4px 0 0; }
 @media (max-width: 900px) { .export-grid { grid-template-columns: 1fr 1fr; }.data-layout { grid-template-columns: 1fr; height: auto; }.side-panel { border-left: 0; border-top: 1px solid #dfe3e9; }.chart-layout { grid-template-columns: 200px 1fr; height: auto; }.chart-layout > .side-panel { grid-column: 1 / -1; }.chart-canvas { height: 500px; flex: none; } }
 @media (max-width: 650px) { .home-shell { padding: 20px 14px; }.hero { padding: 28px 22px; align-items: start; flex-direction: column; }.hero h1 { font-size: 38px; }.quick-grid, .project-grid, .export-grid { grid-template-columns: 1fr; }.project-card { grid-template-columns: 5px 1fr; }.card-actions { grid-column: 2; border-left: 0; border-top: 1px solid #e1e4e7; }.export-grid article { border-right: 0; border-bottom: 1px solid #d2d6da; }.app-header { padding: 0 10px; gap: 7px; }.project-title { width: 120px; }.app-header nav button { padding: 0 8px; }.save-state { display: none; }.chart-layout { grid-template-columns: 1fr; }.chart-list { border-right: 0; }.chart-stage { min-height: 560px; }.export-shell { padding: 35px 16px; }.modal-backdrop { padding: 8px; }.import-dialog { max-height: calc(100vh - 16px); }.dialog-header, .dialog-body, .dialog-actions { padding-left: 14px; padding-right: 14px; }.import-summary { grid-template-columns: 1fr; }.import-summary span { border-right: 0; border-bottom: 1px solid #d5dae0; }.column-mapping { grid-template-columns: 1fr; }.import-section-title, .dialog-actions { align-items: stretch; flex-direction: column; } }

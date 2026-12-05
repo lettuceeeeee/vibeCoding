@@ -3,6 +3,7 @@ import { regression, statistics, validate } from './analysis'
 import type { DataRow, ProjectBackup } from '../types'
 import { createDemoProjects, createSampleProject } from './project'
 import { parseBackup, parseCsvText } from './files'
+import { cleanRows } from './cleaning'
 
 describe('statistics', () => {
   it('calculates descriptive statistics and ignores invalid values', () => {
@@ -19,6 +20,20 @@ describe('regression', () => {
 })
 
 describe('validation and backup', () => {
+  it('cleans whitespace, empty rows and exact duplicates', () => {
+    const project = createSampleProject()
+    const first = project.rows[0]
+    const textColumn = project.columns[2]
+    const rows: DataRow[] = [
+      { ...first, id: 'a', values: { ...first.values, [textColumn.id]: '  A组  ' } },
+      { ...first, id: 'b', values: { ...first.values, [textColumn.id]: 'A组' } },
+      { id: 'empty', values: Object.fromEntries(project.columns.map((column) => [column.id, null])) },
+    ]
+    const result = cleanRows(project.columns, rows, { trimWhitespace: true, removeEmptyRows: true, removeDuplicateRows: true })
+    expect(result.rows).toHaveLength(1)
+    expect(result).toMatchObject({ trimmedCells: 1, removedEmptyRows: 1, removedDuplicateRows: 1 })
+  })
+
   it('infers CSV field types and reports duplicate headers', () => {
     const parsed = parseCsvText('时间,实验组,时间\n1,A,2026-12-01\n2,A,2026-12-02\n3,B,2026-12-03')
     expect(parsed.columns.map((column) => column.name)).toEqual(['时间', '实验组', '时间_2'])
