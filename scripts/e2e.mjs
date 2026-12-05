@@ -22,7 +22,10 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('http://127.0.0.1:5173/vibeCoding/', { waitUntil: 'networkidle' })
   await page.getByRole('heading', { name: 'DataLab', exact: true }).waitFor()
-  await page.getByRole('button', { name: /体验示例/ }).click()
+  await page.getByRole('button', { name: /载入测试案例/ }).click()
+  await page.getByText(/已载入4个测试案例/).waitFor()
+  const temperatureCard = page.locator('.project-card').filter({ hasText: '温度变化实验' })
+  await temperatureCard.getByRole('button', { name: '打开项目' }).click()
   await page.locator('.project-title').waitFor()
   if (await page.locator('.project-title').inputValue() !== '温度变化实验') throw new Error('示例项目未正确打开')
   const rows = await page.locator('.data-table tbody tr').count()
@@ -45,7 +48,7 @@ try {
   await page.getByRole('button', { name: '导出项目备份' }).waitFor()
   await page.screenshot({ path: 'artifacts/datalab-demo.png', fullPage: true })
   if (errors.length) throw new Error(`页面运行错误：${errors.join('; ')}`)
-  console.log('E2E passed: create sample → edit → auto-save → reload → validate → chart → export')
+  console.log('E2E passed: load demo set → open sample → edit → auto-save → reload → validate → chart → export')
 } finally {
   await browser.close()
 }

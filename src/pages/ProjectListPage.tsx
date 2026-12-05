@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { createBlankProject, createSampleProject } from '../lib/project'
+import { createBlankProject, createDemoProjects } from '../lib/project'
 import { parseBackup, parseCsv } from '../lib/files'
 import { useStore } from '../store'
 
@@ -9,10 +9,16 @@ export default function ProjectListPage() {
   const navigate = useNavigate()
   const csvRef = useRef<HTMLInputElement>(null), backupRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
 
-  const create = async (sample = false) => {
-    const project = sample ? createSampleProject() : createBlankProject('我的实验项目')
+  const create = async () => {
+    const project = createBlankProject('我的实验项目')
     await addProject(project); navigate(`/project/${project.id}/data`)
+  }
+  const loadDemoSet = async () => {
+    const demos = createDemoProjects()
+    await Promise.all(demos.map((project) => addProject(project)))
+    setMessage('已载入4个测试案例：温度变化、胡克定律、植物生长对比和数据校验练习。')
   }
   const importCsv = async (file?: File) => {
     if (!file) return
@@ -33,12 +39,13 @@ export default function ProjectListPage() {
     </header>
     <section className="quick-grid">
       <button className="quick-card" onClick={() => csvRef.current?.click()}><b>导入 CSV</b><span>从已有数据开始分析</span></button>
-      <button className="quick-card" onClick={() => void create(true)}><b>体验示例</b><span>打开温度变化实验</span></button>
+      <button className="quick-card" onClick={() => void loadDemoSet()}><b>载入测试案例</b><span>4个案例覆盖图表、拟合与校验</span></button>
       <button className="quick-card" onClick={() => backupRef.current?.click()}><b>恢复备份</b><span>导入 .datalab.json 项目</span></button>
       <input ref={csvRef} hidden type="file" accept=".csv,text/csv" onChange={(e) => void importCsv(e.target.files?.[0])} />
       <input ref={backupRef} hidden type="file" accept=".json,.datalab.json" onChange={(e) => void importBackup(e.target.files?.[0])} />
     </section>
     {error && <div className="alert error">{error}<button onClick={() => setError('')}>关闭</button></div>}
+    {message && <div className="inline-notice">{message}<button onClick={() => setMessage('')}>×</button></div>}
     <section className="projects-section">
       <div className="section-title"><div><h2>本地项目</h2><p>数据仅保存在当前浏览器中，请定期导出备份。</p></div><span>{projects.length} 个项目</span></div>
       {projects.length === 0 ? <div className="empty"><div className="empty-icon">⌁</div><h3>还没有项目</h3><p>创建空白项目，或用示例数据快速体验完整流程。</p></div> :

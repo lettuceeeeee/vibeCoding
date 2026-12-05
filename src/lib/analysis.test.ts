@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { regression, statistics, validate } from './analysis'
 import type { DataRow, ProjectBackup } from '../types'
-import { createSampleProject } from './project'
+import { createDemoProjects, createSampleProject } from './project'
 import { parseBackup } from './files'
 
 describe('statistics', () => {
@@ -19,6 +19,13 @@ describe('regression', () => {
 })
 
 describe('validation and backup', () => {
+  it('creates four distinct built-in demo projects', () => {
+    const demos = createDemoProjects()
+    expect(demos).toHaveLength(4)
+    expect(new Set(demos.map((project) => project.id)).size).toBe(4)
+    expect(demos.flatMap((project) => project.charts).map((chart) => chart.type)).toEqual(expect.arrayContaining(['line', 'bar', 'scatter']))
+  })
+
   it('reports invalid required numeric data', () => {
     const project = createSampleProject()
     project.columns[1].required = true
