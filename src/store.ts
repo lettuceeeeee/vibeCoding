@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { CellValue, ChartConfig, DataColumn, DataRow, Project } from './types'
 import { listProjects, removeProject, saveProject } from './lib/storage'
 import { makeChart, makeColumn, makeRow } from './lib/project'
+import { recalculateFormulaColumns } from './lib/formula'
 
 type SaveState = 'saved' | 'saving' | 'error'
 interface Store {
@@ -52,10 +53,13 @@ export const useStore = create<Store>((set, get) => {
     updateProject: mutate,
     addRow: (id) => mutate(id, (p) => ({ ...p, rows: [...p.rows, makeRow(p.columns)] })),
     deleteRow: (id, rowId) => mutate(id, (p) => ({ ...p, rows: p.rows.filter((row) => row.id !== rowId) })),
-    updateCell: (id, rowId, columnId, value) => mutate(id, (p) => ({ ...p, rows: p.rows.map((row) => row.id === rowId ? { ...row, values: { ...row.values, [columnId]: value } } : row) })),
+    updateCell: (id, rowId, columnId, value) => mutate(id, (p) => {
+      const rows = p.rows.map((row) => row.id === rowId ? { ...row, values: { ...row.values, [columnId]: value } } : row)
+      return { ...p, rows: recalculateFormulaColumns(p.columns, rows) }
+    }),
     addColumn: (id) => mutate(id, (p) => { const column = makeColumn(`变量${p.columns.length + 1}`); return { ...p, columns: [...p.columns, column], rows: p.rows.map((row) => ({ ...row, values: { ...row.values, [column.id]: null } })) } }),
-    updateColumn: (id, columnId, patch) => mutate(id, (p) => ({ ...p, columns: p.columns.map((column) => column.id === columnId ? { ...column, ...patch } : column) })),
-    deleteColumn: (id, columnId) => mutate(id, (p) => ({ ...p, columns: p.columns.filter((column) => column.id !== columnId), rows: p.rows.map((row) => { const values = { ...row.values }; delete values[columnId]; return { ...row, values } }) })),
+    updateColumn: (id, columnId, patch) => mutate(id, (p) => { const columns = p.columns.map((column) => column.id === columnId ? { ...column, ...patch } : column); return { ...p, columns, rows: recalculateFormulaColumns(columns, p.rows) } }),
+    deleteColumn: (id, columnId) => mutate(id, (p) => { const columns = p.columns.filter((column) => column.id !== columnId); const rows = p.rows.map((row) => { const values = { ...row.values }; delete values[columnId]; return { ...row, values } }); return { ...p, columns, rows: recalculateFormulaColumns(columns, rows) } }),
     replaceData: (id, columns, rows) => mutate(id, (p) => ({ ...p, columns, rows, charts: [] })),
     addChart: (id, type) => mutate(id, (p) => ({ ...p, charts: [...p.charts, makeChart(type)] })),
     updateChart: (id, chartId, patch) => mutate(id, (p) => ({ ...p, charts: p.charts.map((chart) => chart.id === chartId ? { ...chart, ...patch, updatedAt: new Date().toISOString() } : chart) })),

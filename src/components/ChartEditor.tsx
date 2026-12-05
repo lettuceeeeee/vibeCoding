@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { ChartConfig, ChartType, Project } from '../types'
 import { useStore } from '../store'
 import EChartView, { type ChartHandle } from './EChartView'
 import { dateStamp, safeName } from '../lib/files'
+import { recommendCharts } from '../lib/recommendation'
+import { makeChart } from '../lib/project'
 
 const palette = ['#245b78', '#9a5b34', '#48745c', '#75558a', '#a17a20']
 const nullableNumber = (value: string) => value === '' ? null : Number(value)
@@ -11,6 +13,7 @@ export default function ChartEditor({ project }: { project: Project }) {
   const store = useStore()
   const [selectedId, setSelectedId] = useState(project.charts[0]?.id ?? '')
   const [newType, setNewType] = useState<ChartType>('line')
+  const [showRecommendations, setShowRecommendations] = useState(false)
   const chart = project.charts.find((item) => item.id === selectedId) ?? project.charts[0]
   const chartRef = useRef<ChartHandle>(null)
   const patch = (value: Partial<ChartConfig>) => chart && store.updateChart(project.id, chart.id, value)
@@ -37,11 +40,19 @@ export default function ChartEditor({ project }: { project: Project }) {
     lineStyle: 'solid', symbol: 'circle', scatterSize: 10, fontSize: 12, seriesColors: {}, color: '#245b78',
   })
   const numericColumns = project.columns.filter((column) => column.type === 'number' && column.id !== chart?.xFieldId)
+  const recommendations = useMemo(() => recommendCharts(project), [project])
+  const adoptRecommendation = (recommendation: ReturnType<typeof recommendCharts>[number]) => {
+    const next = { ...makeChart(recommendation.type), name: recommendation.title, title: recommendation.title, xFieldId: recommendation.xFieldId, yFieldIds: recommendation.yFieldIds, showTrendLine: recommendation.showTrendLine }
+    store.updateProject(project.id, (current) => ({ ...current, charts: [...current.charts, next] }))
+    setSelectedId(next.id); setShowRecommendations(false)
+  }
 
   return <main className="content-shell chart-layout">
     <aside className="chart-list">
       <div className="panel-heading"><span className="eyebrow">项目图表</span><h2>图表</h2></div>
       <div className="new-chart"><select aria-label="新图表类型" value={newType} onChange={(event) => setNewType(event.target.value as ChartType)}><option value="line">折线图</option><option value="bar">柱状图</option><option value="scatter">散点图</option></select><button className="primary" onClick={add}>＋ 新建</button></div>
+      <button className="recommend-trigger" onClick={() => setShowRecommendations((value) => !value)}>智能推荐图表</button>
+      {showRecommendations && <div className="recommend-panel"><div className="recommend-heading"><b>本地智能推荐</b><span>规则可解释 · 不上传数据</span></div>{recommendations.length ? recommendations.map((item) => <article key={item.id}><strong>{item.type === 'line' ? '折线图' : item.type === 'bar' ? '柱状图' : '散点图'} · {item.title}</strong><p>{item.reason}</p><button onClick={() => adoptRecommendation(item)}>采用建议</button></article>) : <p className="field-hint">至少需要一个数值字段和一个可作横轴的字段。</p>}<small>这是本地规则引擎，不调用外部大模型。</small></div>}
       <div className="chart-items">{project.charts.map((item) => <button key={item.id} className={chart?.id === item.id ? 'active' : ''} onClick={() => setSelectedId(item.id)}><span className={`chart-kind ${item.type}`}>{item.type === 'line' ? '线' : item.type === 'bar' ? '柱' : '点'}</span><span>{item.name}</span></button>)}</div>
     </aside>
 

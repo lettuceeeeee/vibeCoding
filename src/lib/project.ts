@@ -40,7 +40,7 @@ export function createSampleProject(): Project {
   project.columns[0] = { ...project.columns[0], name: '时间', unit: 's', type: 'number' }
   project.columns[1] = { ...project.columns[1], name: '温度', unit: '℃', type: 'number' }
   project.columns[2] = { ...project.columns[2], name: '实验组', type: 'category' }
-  const values = [[0, 22.1, 'A组'], [10, 25.4, 'A组'], [20, 29.8, 'A组'], [30, 34.2, 'A组'], [40, 39.1, 'A组']]
+  const values = [[0, 22.1, 'A组'], [10, 25.4, 'A组'], [20, 29.8, 'A组'], [30, 34.2, 'B组'], [40, 39.1, 'B组']]
   project.rows = values.map((row) => makeRow(project.columns, row))
   const line = makeChart('line')
   line.name = '温度变化折线图'; line.title = '温度随时间变化'; line.xFieldId = project.columns[0].id; line.yFieldIds = [project.columns[1].id]

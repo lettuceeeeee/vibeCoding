@@ -53,10 +53,10 @@ export function buildOption(project: Project, chart: ChartConfig): EChartsOption
   return { ...common, xAxis: { ...axisStyle, type: 'category', name: xName, nameLocation: 'middle', nameGap: 34, data: categories }, yAxis: { ...axisStyle, type: 'value', name: yName, min: chart.yMin ?? undefined, max: chart.yMax ?? undefined }, series }
 }
 
-const EChartView = forwardRef<ChartHandle, { project: Project; chart: ChartConfig }>(({ project, chart }, ref) => {
+const EChartView = forwardRef<ChartHandle, { project: Project; chart: ChartConfig; group?: string; compact?: boolean }>(({ project, chart, group, compact = false }, ref) => {
   const node = useRef<HTMLDivElement>(null); const instance = useRef<echarts.ECharts | null>(null)
-  useEffect(() => { if (!node.current) return; instance.current = echarts.init(node.current); const option = buildOption(project, chart); if (option) instance.current.setOption(option); const resize = () => instance.current?.resize(); window.addEventListener('resize', resize); return () => { window.removeEventListener('resize', resize); instance.current?.dispose() } }, [project, chart])
+  useEffect(() => { if (!node.current) return; instance.current = echarts.init(node.current); if (group) { instance.current.group = group; echarts.connect(group) } const option = buildOption(project, chart); if (option) instance.current.setOption(option); const resize = () => instance.current?.resize(); window.addEventListener('resize', resize); return () => { window.removeEventListener('resize', resize); instance.current?.dispose() } }, [project, chart, group])
   useImperativeHandle(ref, () => ({ exportPng: () => instance.current?.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: chart.backgroundColor ?? '#ffffff' }) ?? null }))
-  return <div ref={node} className="chart-canvas" role="img" aria-label={chart.title || chart.name} />
+  return <div ref={node} className={`chart-canvas${compact ? ' dashboard-canvas' : ''}`} role="img" aria-label={chart.title || chart.name} />
 })
 export default EChartView

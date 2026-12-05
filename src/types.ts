@@ -1,6 +1,13 @@
 export type ColumnType = 'number' | 'text' | 'date' | 'category'
 export type CellValue = string | number | null
 export type ChartType = 'line' | 'bar' | 'scatter'
+export type FormulaOperation = 'add' | 'subtract' | 'multiply' | 'divide' | 'average' | 'percentChange'
+
+export interface FormulaDefinition {
+  leftColumnId: string
+  rightColumnId: string
+  operation: FormulaOperation
+}
 
 export interface DataColumn {
   id: string
@@ -11,6 +18,7 @@ export interface DataColumn {
   min: number | null
   max: number | null
   decimalPlaces: number | null
+  formula?: FormulaDefinition
 }
 
 export interface DataRow {
