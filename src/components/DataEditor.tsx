@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import type { ColumnType, Project } from '../types'
 import { useStore } from '../store'
-import { exportCsv, parseCsv } from '../lib/files'
+import { exportCsv, type ParsedCsv } from '../lib/files'
 import { statistics, validate } from '../lib/analysis'
+import CsvImportDialog from './CsvImportDialog'
 
 const types: Array<{ value: ColumnType; label: string }> = [{ value: 'number', label: '数值' }, { value: 'text', label: '文本' }, { value: 'date', label: '日期' }, { value: 'category', label: '分类' }]
 const fmt = (value: number | null) => value === null ? '—' : Number(value.toFixed(4)).toString()
@@ -11,16 +12,15 @@ export default function DataEditor({ project }: { project: Project }) {
   const store = useStore(); const fileRef = useRef<HTMLInputElement>(null)
   const [selectedColumnId, setSelectedColumnId] = useState(project.columns[0]?.id ?? '')
   const [issues, setIssues] = useState<ReturnType<typeof validate>>([]); const [notice, setNotice] = useState('')
+  const [csvFile, setCsvFile] = useState<File | null>(null)
   const selectedColumn = project.columns.find((column) => column.id === selectedColumnId) ?? project.columns[0]
   const stats = useMemo(() => selectedColumn?.type === 'number' ? statistics(project.rows, selectedColumn.id) : null, [project.rows, selectedColumn])
-  const importFile = async (file?: File) => {
-    if (!file || !confirm('导入将替换当前数据和图表，是否继续？')) return
-    try { const parsed = await parseCsv(file); store.replaceData(project.id, parsed.columns, parsed.rows); setSelectedColumnId(parsed.columns[0]?.id ?? ''); setIssues([]); setNotice(`已导入 ${parsed.rows.length} 行、${parsed.columns.length} 列`) }
-    catch (e) { setNotice(e instanceof Error ? e.message : '导入失败') }
+  const importFile = (parsed: ParsedCsv) => {
+    store.replaceData(project.id, parsed.columns, parsed.rows); setSelectedColumnId(parsed.columns[0]?.id ?? ''); setIssues([]); setNotice(`已导入 ${parsed.rows.length} 行、${parsed.columns.length} 列`); setCsvFile(null)
   }
   return <main className="content-shell data-layout">
     <section className="main-panel">
-      <div className="toolbar"><button className="primary" onClick={() => store.addRow(project.id)}>＋ 添加行</button><button onClick={() => store.addColumn(project.id)}>＋ 添加列</button><button onClick={() => fileRef.current?.click()}>导入 CSV</button><button onClick={() => exportCsv(project)}>导出 CSV</button><button onClick={() => { const result = validate(project.columns, project.rows); setIssues(result); setNotice(result.length ? `发现 ${result.length} 个问题` : '校验通过，没有发现问题') }}>数据校验</button><input hidden ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => void importFile(e.target.files?.[0])} /></div>
+      <div className="toolbar"><button className="primary" onClick={() => store.addRow(project.id)}>＋ 添加行</button><button onClick={() => store.addColumn(project.id)}>＋ 添加列</button><button onClick={() => fileRef.current?.click()}>导入 CSV</button><button onClick={() => exportCsv(project)}>导出 CSV</button><button onClick={() => { const result = validate(project.columns, project.rows); setIssues(result); setNotice(result.length ? `发现 ${result.length} 个问题` : '校验通过，没有发现问题') }}>数据校验</button><input hidden ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => { setCsvFile(e.target.files?.[0] ?? null); e.target.value = '' }} /></div>
       {notice && <div className="inline-notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
       <div className="table-wrap"><table className="data-table"><thead><tr><th className="row-no">#</th>{project.columns.map((column) => <th key={column.id} className={selectedColumn?.id === column.id ? 'selected' : ''} onClick={() => setSelectedColumnId(column.id)}><span>{column.name || '未命名列'}</span><small>{types.find((type) => type.value === column.type)?.label}{column.unit ? ` · ${column.unit}` : ''}</small></th>)}<th /></tr></thead>
         <tbody>{project.rows.map((row, rowIndex) => <tr key={row.id}><td className="row-no">{rowIndex + 1}</td>{project.columns.map((column) => { const invalid = issues.some((issue) => issue.rowId === row.id && issue.columnId === column.id); return <td key={column.id} className={invalid ? 'invalid-cell' : ''}><input aria-label={`第${rowIndex + 1}行${column.name}`} value={row.values[column.id] ?? ''} onChange={(e) => store.updateCell(project.id, row.id, column.id, e.target.value || null)} /></td> })}<td><button className="icon danger" aria-label="删除行" onClick={() => store.deleteRow(project.id, row.id)}>×</button></td></tr>)}</tbody></table>
@@ -40,5 +40,6 @@ export default function DataEditor({ project }: { project: Project }) {
       </> : <div className="empty compact"><p>添加一个字段开始录入。</p></div>}
       {issues.length > 0 && <div className="issues"><h3>校验结果</h3>{issues.slice(0, 20).map((issue) => <div className={`issue ${issue.level}`} key={issue.id}><b>{issue.code}</b><span>{issue.message}</span></div>)}{issues.length > 20 && <p className="muted">另有 {issues.length - 20} 个问题</p>}</div>}
     </aside>
+    {csvFile && <CsvImportDialog file={csvFile} mode="replace" onCancel={() => setCsvFile(null)} onConfirm={importFile} />}
   </main>
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { regression, statistics, validate } from './analysis'
 import type { DataRow, ProjectBackup } from '../types'
 import { createDemoProjects, createSampleProject } from './project'
-import { parseBackup } from './files'
+import { parseBackup, parseCsvText } from './files'
 
 describe('statistics', () => {
   it('calculates descriptive statistics and ignores invalid values', () => {
@@ -19,6 +19,13 @@ describe('regression', () => {
 })
 
 describe('validation and backup', () => {
+  it('infers CSV field types and reports duplicate headers', () => {
+    const parsed = parseCsvText('时间,实验组,时间\n1,A,2026-12-01\n2,A,2026-12-02\n3,B,2026-12-03')
+    expect(parsed.columns.map((column) => column.name)).toEqual(['时间', '实验组', '时间_2'])
+    expect(parsed.columns.map((column) => column.type)).toEqual(['number', 'category', 'date'])
+    expect(parsed.warnings.some((warning) => warning.includes('重复'))).toBe(true)
+  })
+
   it('creates four distinct built-in demo projects', () => {
     const demos = createDemoProjects()
     expect(demos).toHaveLength(4)

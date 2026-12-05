@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createBlankProject, createDemoProjects } from '../lib/project'
-import { parseBackup, parseCsv } from '../lib/files'
+import { parseBackup, type ParsedCsv } from '../lib/files'
 import { useStore } from '../store'
+import CsvImportDialog from '../components/CsvImportDialog'
 
 export default function ProjectListPage() {
   const { projects, addProject, deleteProject } = useStore()
@@ -10,6 +11,7 @@ export default function ProjectListPage() {
   const csvRef = useRef<HTMLInputElement>(null), backupRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [csvFile, setCsvFile] = useState<File | null>(null)
 
   const create = async () => {
     const project = createBlankProject('我的实验项目')
@@ -20,12 +22,11 @@ export default function ProjectListPage() {
     await Promise.all(demos.map((project) => addProject(project)))
     setMessage('已载入4个测试案例：温度变化、胡克定律、植物生长对比和数据校验练习。')
   }
-  const importCsv = async (file?: File) => {
-    if (!file) return
-    try {
-      const parsed = await parseCsv(file); const project = createBlankProject(file.name.replace(/\.csv$/i, ''))
-      project.columns = parsed.columns; project.rows = parsed.rows; await addProject(project); navigate(`/project/${project.id}/data`)
-    } catch (e) { setError(e instanceof Error ? e.message : '导入失败') }
+  const importCsv = async (parsed: ParsedCsv) => {
+    if (!csvFile) return
+    const project = createBlankProject(csvFile.name.replace(/\.csv$/i, ''))
+    project.columns = parsed.columns; project.rows = parsed.rows
+    await addProject(project); setCsvFile(null); navigate(`/project/${project.id}/data`)
   }
   const importBackup = async (file?: File) => {
     if (!file) return
@@ -41,9 +42,10 @@ export default function ProjectListPage() {
       <button className="quick-card" onClick={() => csvRef.current?.click()}><b>导入 CSV</b><span>从已有数据开始分析</span></button>
       <button className="quick-card" onClick={() => void loadDemoSet()}><b>载入测试案例</b><span>4个案例覆盖图表、拟合与校验</span></button>
       <button className="quick-card" onClick={() => backupRef.current?.click()}><b>恢复备份</b><span>导入 .datalab.json 项目</span></button>
-      <input ref={csvRef} hidden type="file" accept=".csv,text/csv" onChange={(e) => void importCsv(e.target.files?.[0])} />
+      <input ref={csvRef} hidden type="file" accept=".csv,text/csv" onChange={(e) => { setCsvFile(e.target.files?.[0] ?? null); e.target.value = '' }} />
       <input ref={backupRef} hidden type="file" accept=".json,.datalab.json" onChange={(e) => void importBackup(e.target.files?.[0])} />
     </section>
+    {csvFile && <CsvImportDialog file={csvFile} mode="create" onCancel={() => setCsvFile(null)} onConfirm={importCsv} />}
     {error && <div className="alert error">{error}<button onClick={() => setError('')}>关闭</button></div>}
     {message && <div className="inline-notice">{message}<button onClick={() => setMessage('')}>×</button></div>}
     <section className="projects-section">

@@ -1,6 +1,7 @@
 import Papa from 'papaparse'
+import type { ParseResult } from 'papaparse'
 import { nanoid } from 'nanoid'
-import type { DataColumn, Project, ProjectBackup } from '../types'
+import type { ColumnType, DataColumn, DataRow, Project, ProjectBackup } from '../types'
 import { makeColumn, makeRow } from './project'
 
 export function download(content: BlobPart, name: string, type: string) {
@@ -23,28 +24,54 @@ export function exportBackup(project: Project) {
   download(JSON.stringify(backup, null, 2), `${safeName(project.name)}_备份_${dateStamp()}.datalab.json`, 'application/json;charset=utf-8')
 }
 
-export function parseCsv(file: File): Promise<{ columns: DataColumn[]; rows: ReturnType<typeof makeRow>[] }> {
+export interface ParsedCsv {
+  columns: DataColumn[]
+  rows: DataRow[]
+  warnings: string[]
+}
+
+function buildParsedCsv(result: ParseResult<string[]>): ParsedCsv {
+  if (result.errors.length && !result.data.length) throw new Error(result.errors[0].message)
+  const matrix = result.data
+  if (matrix.length < 2) throw new Error('CSV至少需要表头和一行数据')
+  if (matrix.length - 1 > 10000 || matrix[0].length > 100) throw new Error('CSV最多支持10000行、100列')
+  const warnings = [...new Set(result.errors.map((error) => `第${(error.row ?? 0) + 1}行：${error.message}`))]
+  const expectedColumns = matrix[0].length
+  const inconsistentRows = matrix.slice(1).filter((row) => row.length !== expectedColumns).length
+  if (inconsistentRows) warnings.push(`有 ${inconsistentRows} 行的列数与表头不一致，缺少的单元格将按空值处理。`)
+  if (matrix.some((row) => row.some((value) => String(value).includes('�')))) warnings.push('文件中出现无法识别的字符，请确认CSV使用UTF-8编码。')
+  const used = new Map<string, number>()
+  const headers = matrix[0].map((raw, index) => {
+    const original = String(raw ?? '').trim()
+    if (!original) warnings.push(`第 ${index + 1} 列没有名称，已自动命名。`)
+    const base = original || `未命名列_${index + 1}`
+    const count = (used.get(base) ?? 0) + 1; used.set(base, count)
+    if (count > 1) warnings.push(`字段“${base}”重复，已重命名为“${base}_${count}”。`)
+    return count === 1 ? base : `${base}_${count}`
+  })
+  const infer = (index: number): ColumnType => {
+    const values = matrix.slice(1).map((row) => String(row[index] ?? '').trim()).filter(Boolean)
+    if (values.length && values.every((value) => Number.isFinite(Number(value)))) return 'number'
+    if (values.length && values.every((value) => /^\d{4}-\d{2}-\d{2}$/.test(value))) return 'date'
+    const unique = new Set(values)
+    if (values.length >= 3 && unique.size <= Math.min(20, Math.ceil(values.length * 0.4))) return 'category'
+    return 'text'
+  }
+  const columns = headers.map((header, index) => makeColumn(header, infer(index)))
+  const rows = matrix.slice(1).map((values) => makeRow(columns, columns.map((_, index) => values[index] ?? null)))
+  return { columns, rows, warnings: [...new Set(warnings)] }
+}
+
+export function parseCsvText(text: string): ParsedCsv {
+  return buildParsedCsv(Papa.parse<string[]>(text, { skipEmptyLines: 'greedy' }))
+}
+
+export function parseCsv(file: File): Promise<ParsedCsv> {
   if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error('CSV文件不能超过5MB'))
   return new Promise((resolve, reject) => Papa.parse<string[]>(file, {
     skipEmptyLines: 'greedy',
     complete: (result) => {
-      if (result.errors.length && !result.data.length) return reject(new Error(result.errors[0].message))
-      const matrix = result.data
-      if (matrix.length < 2) return reject(new Error('CSV至少需要表头和一行数据'))
-      if (matrix.length - 1 > 10000 || matrix[0].length > 100) return reject(new Error('CSV最多支持10000行、100列'))
-      const used = new Map<string, number>()
-      const headers = matrix[0].map((raw, index) => {
-        const base = String(raw || `未命名列_${index + 1}`).trim()
-        const count = (used.get(base) ?? 0) + 1; used.set(base, count)
-        return count === 1 ? base : `${base}_${count}`
-      })
-      const infer = (index: number) => {
-        const values = matrix.slice(1).map((row) => row[index]).filter((value) => value !== undefined && value !== '')
-        return values.length && values.every((value) => Number.isFinite(Number(value))) ? 'number' : 'text'
-      }
-      const columns = headers.map((header, index) => makeColumn(header, infer(index)))
-      const rows = matrix.slice(1).map((values) => makeRow(columns, columns.map((_, index) => values[index] ?? null)))
-      resolve({ columns, rows })
+      try { resolve(buildParsedCsv(result)) } catch (error) { reject(error) }
     }, error: (error) => reject(error),
   }))
 }
