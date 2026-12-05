@@ -18,7 +18,10 @@ export function makeChart(type: ChartConfig['type'] = 'line'): ChartConfig {
   return {
     id: nanoid(), name: `未命名${label}`, type, title: label, xFieldId: null, yFieldIds: [],
     showLegend: true, showGrid: true, showLabels: false, smooth: false, showPoints: true,
-    showTrendLine: false, color: '#2563eb', createdAt: now, updatedAt: now,
+    showTrendLine: false, color: '#245b78', seriesColors: {}, legendPosition: 'top',
+    backgroundColor: '#ffffff', xAxisName: '', yAxisName: '', xMin: null, xMax: null,
+    yMin: null, yMax: null, horizontal: false, lineWidth: 2, lineStyle: 'solid',
+    symbol: 'circle', scatterSize: 10, fontSize: 12, createdAt: now, updatedAt: now,
   }
 }
 

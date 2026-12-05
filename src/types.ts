@@ -32,6 +32,21 @@ export interface ChartConfig {
   showPoints: boolean
   showTrendLine: boolean
   color: string
+  seriesColors: Record<string, string>
+  legendPosition: 'top' | 'bottom' | 'left' | 'right'
+  backgroundColor: string
+  xAxisName: string
+  yAxisName: string
+  xMin: number | null
+  xMax: number | null
+  yMin: number | null
+  yMax: number | null
+  horizontal: boolean
+  lineWidth: number
+  lineStyle: 'solid' | 'dashed' | 'dotted'
+  symbol: 'circle' | 'rect' | 'triangle' | 'diamond' | 'none'
+  scatterSize: number
+  fontSize: number
   createdAt: string
   updatedAt: string
 }
