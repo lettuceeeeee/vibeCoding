@@ -1,0 +1,49 @@
+import { create } from 'zustand'
+import type { CellValue, ChartConfig, DataColumn, DataRow, Project } from './types'
+import { listProjects, removeProject, saveProject } from './lib/storage'
+import { makeChart, makeColumn, makeRow } from './lib/project'
+
+type SaveState = 'saved' | 'saving' | 'error'
+interface Store {
+  projects: Project[]; loaded: boolean; saveState: SaveState
+  load: () => Promise<void>; addProject: (project: Project) => Promise<void>; deleteProject: (id: string) => Promise<void>
+  updateProject: (id: string, updater: (project: Project) => Project) => void
+  addRow: (id: string) => void; deleteRow: (id: string, rowId: string) => void
+  updateCell: (id: string, rowId: string, columnId: string, value: CellValue) => void
+  addColumn: (id: string) => void; updateColumn: (id: string, columnId: string, patch: Partial<DataColumn>) => void; deleteColumn: (id: string, columnId: string) => void
+  replaceData: (id: string, columns: DataColumn[], rows: DataRow[]) => void
+  addChart: (id: string, type: ChartConfig['type']) => void; updateChart: (id: string, chartId: string, patch: Partial<ChartConfig>) => void; deleteChart: (id: string, chartId: string) => void
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined
+export const useStore = create<Store>((set, get) => {
+  const queueSave = (id: string) => {
+    set({ saveState: 'saving' }); clearTimeout(timer)
+    timer = setTimeout(async () => {
+      const project = get().projects.find((item) => item.id === id)
+      if (!project) return
+      try { await saveProject(project); set({ saveState: 'saved' }) } catch { set({ saveState: 'error' }) }
+    }, 500)
+  }
+  const mutate = (id: string, updater: (project: Project) => Project) => {
+    set((state) => ({ projects: state.projects.map((project) => project.id === id ? { ...updater(project), updatedAt: new Date().toISOString() } : project) }))
+    queueSave(id)
+  }
+  return {
+    projects: [], loaded: false, saveState: 'saved',
+    load: async () => set({ projects: await listProjects(), loaded: true }),
+    addProject: async (project) => { await saveProject(project); set((state) => ({ projects: [project, ...state.projects] })) },
+    deleteProject: async (id) => { await removeProject(id); set((state) => ({ projects: state.projects.filter((project) => project.id !== id) })) },
+    updateProject: mutate,
+    addRow: (id) => mutate(id, (p) => ({ ...p, rows: [...p.rows, makeRow(p.columns)] })),
+    deleteRow: (id, rowId) => mutate(id, (p) => ({ ...p, rows: p.rows.filter((row) => row.id !== rowId) })),
+    updateCell: (id, rowId, columnId, value) => mutate(id, (p) => ({ ...p, rows: p.rows.map((row) => row.id === rowId ? { ...row, values: { ...row.values, [columnId]: value } } : row) })),
+    addColumn: (id) => mutate(id, (p) => { const column = makeColumn(`变量${p.columns.length + 1}`); return { ...p, columns: [...p.columns, column], rows: p.rows.map((row) => ({ ...row, values: { ...row.values, [column.id]: null } })) } }),
+    updateColumn: (id, columnId, patch) => mutate(id, (p) => ({ ...p, columns: p.columns.map((column) => column.id === columnId ? { ...column, ...patch } : column) })),
+    deleteColumn: (id, columnId) => mutate(id, (p) => ({ ...p, columns: p.columns.filter((column) => column.id !== columnId), rows: p.rows.map((row) => { const values = { ...row.values }; delete values[columnId]; return { ...row, values } }) })),
+    replaceData: (id, columns, rows) => mutate(id, (p) => ({ ...p, columns, rows, charts: [] })),
+    addChart: (id, type) => mutate(id, (p) => ({ ...p, charts: [...p.charts, makeChart(type)] })),
+    updateChart: (id, chartId, patch) => mutate(id, (p) => ({ ...p, charts: p.charts.map((chart) => chart.id === chartId ? { ...chart, ...patch, updatedAt: new Date().toISOString() } : chart) })),
+    deleteChart: (id, chartId) => mutate(id, (p) => ({ ...p, charts: p.charts.filter((chart) => chart.id !== chartId) })),
+  }
+})

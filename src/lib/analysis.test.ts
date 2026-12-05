@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { regression, statistics, validate } from './analysis'
+import type { DataRow, ProjectBackup } from '../types'
+import { createSampleProject } from './project'
+import { parseBackup } from './files'
+
+describe('statistics', () => {
+  it('calculates descriptive statistics and ignores invalid values', () => {
+    const rows: DataRow[] = [1, 2, 3, null, 'x'].map((value, index) => ({ id: String(index), values: { a: value } }))
+    expect(statistics(rows, 'a')).toMatchObject({ total: 5, valid: 3, missing: 1, invalid: 1, min: 1, max: 3, mean: 2, median: 2, stdDev: 1 })
+  })
+})
+
+describe('regression', () => {
+  it('fits a perfect straight line', () => {
+    const fit = regression([[0, 1], [1, 3], [2, 5]])!
+    expect(fit.slope).toBeCloseTo(2); expect(fit.intercept).toBeCloseTo(1); expect(fit.rSquared).toBeCloseTo(1); expect(fit.correlation).toBeCloseTo(1)
+  })
+})
+
+describe('validation and backup', () => {
+  it('reports invalid required numeric data', () => {
+    const project = createSampleProject()
+    project.columns[1].required = true
+    project.rows[0].values[project.columns[1].id] = 'not-a-number'
+    expect(validate(project.columns, project.rows).some((issue) => issue.code === 'V004')).toBe(true)
+  })
+
+  it('restores a valid backup as a new project', () => {
+    const project = createSampleProject()
+    const backup: ProjectBackup = { format: 'datalab-project', version: 1, exportedAt: new Date().toISOString(), project }
+    const restored = parseBackup(JSON.stringify(backup))
+    expect(restored.id).not.toBe(project.id)
+    expect(restored.rows).toHaveLength(5)
+    expect(restored.charts).toHaveLength(2)
+  })
+})
